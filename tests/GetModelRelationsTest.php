@@ -69,4 +69,21 @@ class GetModelRelationsTest extends TestCase
         $this->assertNull(Arr::get($relations, 'posts'));
     }
 
+
+    #[Test]
+    public function it_does_not_invoke_methods_whose_return_type_cannot_be_a_relation()
+    {
+        User::$typedMethodInvocations = 0;
+
+        $finder = new RelationFinder();
+
+        $relations = $finder->getModelRelations(User::class);
+
+        // Typed relation methods are still found...
+        $this->assertCount(3, $relations);
+        $this->assertArrayHasKey('posts', $relations->all());
+
+        // ...but string/bool-returning methods are never executed.
+        $this->assertSame(0, User::$typedMethodInvocations);
+    }
 }

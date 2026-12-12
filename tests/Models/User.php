@@ -3,6 +3,7 @@
 namespace BeyondCode\ErdGenerator\Tests\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Model
 {
@@ -12,7 +13,23 @@ class User extends Model
 
     }
 
-    public function posts()
+    public static $typedMethodInvocations = 0;
+
+    public function displayName(): string
+    {
+        self::$typedMethodInvocations++;
+
+        return 'a name';
+    }
+
+    public function isAdmin(): bool
+    {
+        self::$typedMethodInvocations++;
+
+        return false;
+    }
+
+    public function posts(): HasMany
     {
         return $this->hasMany(Post::class);
     }
