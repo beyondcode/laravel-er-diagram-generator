@@ -7,7 +7,10 @@ use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use ReflectionClass;
+use ReflectionIntersectionType;
 use ReflectionMethod;
+use ReflectionNamedType;
+use ReflectionUnionType;
 use Illuminate\Support\Arr;
 
 
@@ -66,8 +69,52 @@ class RelationFinder
      * @param string $model
      * @return array|null
      */
+    /**
+     * Whether the method's declared return type could be an Eloquent
+     * relation. Methods with no type declaration are always invoked for
+     * backwards compatibility, but a method declared to return e.g.
+     * string, bool or a non-relation class can never be a relation, so
+     * invoking it would only risk unexpected side effects.
+     */
+    protected function returnTypeCouldBeRelation(ReflectionMethod $method): bool
+    {
+        $type = $method->getReturnType();
+
+        if ($type === null) {
+            return true;
+        }
+
+        $types = ($type instanceof ReflectionUnionType || $type instanceof ReflectionIntersectionType)
+            ? $type->getTypes()
+            : [$type];
+
+        foreach ($types as $namedType) {
+            if (! $namedType instanceof ReflectionNamedType) {
+                continue;
+            }
+
+            if ($namedType->isBuiltin()) {
+                if (in_array($namedType->getName(), ['mixed', 'object'], true)) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if (is_a($namedType->getName(), Relation::class, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     protected function getRelationshipFromMethodAndModel(ReflectionMethod $method, string $model)
     {
+        if (! $this->returnTypeCouldBeRelation($method)) {
+            return null;
+        }
+
         try {
             $return = $method->invoke(app($model));
 
