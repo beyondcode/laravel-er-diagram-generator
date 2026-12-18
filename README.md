@@ -84,6 +84,16 @@ Or use one of the other [output formats](https://www.graphviz.org/doc/info/outpu
 php artisan generate:erd output.svg --format=svg
 ```
 
+### Relation Key Warnings
+
+When `use_db_schema` is enabled, the command checks that each relation's keys are columns of its tables. If one is not, the relation's arrow cannot point at that column, so the command prints a warning like:
+
+```
+EmailAttachment::message() (BelongsTo) uses key "message_id", which is not a column of table "email_attachments".
+```
+
+This usually means Laravel guessed the key from the relation's method name. In this example, `message()` makes Laravel look for `message_id`, so the relation needs the key passed explicitly: `$this->belongsTo(EmailMessage::class, 'email_message_id')`.
+
 ### Text Output
 
 If you want to generate a text representation of the ER diagram instead of an image, you can use the `--text-output` option:

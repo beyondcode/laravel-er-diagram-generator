@@ -14,6 +14,9 @@ class GraphBuilder
     /** @var Graph */
     private $graph;
 
+    /** @var string[] */
+    private $warnings = [];
+
     /**
      * @param $models
      * @return Graph
@@ -21,6 +24,7 @@ class GraphBuilder
     public function buildGraph(Collection $models) : Graph
     {
         $this->graph = new Graph();
+        $this->warnings = [];
 
         foreach (config('erd-generator.graph') as $key => $value) {
             $this->graph->{"set{$key}"}($value);
@@ -29,6 +33,16 @@ class GraphBuilder
         $this->addModelsToGraph($models);
 
         return $this->graph;
+    }
+
+    /**
+     * Get the warnings collected while building the last graph.
+     *
+     * @return string[]
+     */
+    public function getWarnings(): array
+    {
+        return $this->warnings;
     }
 
     /**
@@ -182,8 +196,62 @@ class GraphBuilder
             $relatedModelNode = $this->graph->findNode($relation->getModelNodeName());
 
             if ($relatedModelNode !== null) {
+                $this->checkRelationKeys($model, $relation);
                 $this->connectByRelation($model, $relation, $modelNode, $relatedModelNode);
             }
+        }
+    }
+
+    /**
+     * Warn when a relation uses a key that is not a column of its table, because
+     * the relation's arrow cannot point at a column that does not exist.
+     *
+     * @param Model $model
+     * @param ModelRelation $relation
+     * @return void
+     */
+    protected function checkRelationKeys(Model $model, ModelRelation $relation): void
+    {
+        if (! config('erd-generator.use_db_schema')) {
+            return;
+        }
+
+        $keys = [
+            [$model->getModel(), $relation->getLocalKey()],
+            [$relation->getModel(), $relation->getForeignKey()],
+        ];
+
+        foreach ($keys as [$modelClass, $key]) {
+            if ($key === null) {
+                continue;
+            }
+
+            $table = app($modelClass)->getTable();
+            $columns = $this->getColumnNames($table);
+
+            if (count($columns) > 0 && ! in_array($key, $columns, true)) {
+                $this->warnings[] = sprintf(
+                    '%s::%s() (%s) uses key "%s", which is not a column of table "%s".',
+                    class_basename($model->getModel()),
+                    $relation->getName(),
+                    $relation->getType(),
+                    $key,
+                    $table
+                );
+            }
+        }
+    }
+
+    /**
+     * @param string $table
+     * @return string[]
+     */
+    protected function getColumnNames(string $table): array
+    {
+        try {
+            return Schema::getColumnListing($table);
+        } catch (\Throwable $e) {
+            return [];
         }
     }
 
