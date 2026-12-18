@@ -73,6 +73,10 @@ class GenerateDiagramCommand extends Command
 
         $graph = $this->graphBuilder->buildGraph($models);
 
+        foreach ($this->graphBuilder->getWarnings() as $warning) {
+            $this->warn($warning);
+        }
+
         // First check for text-output option
         if ($this->option('text-output') || $this->option('format') === self::FORMAT_TEXT) {
             $textOutput = $graph->__toString();
